@@ -4209,9 +4209,8 @@ function canaisSrc(it,c){
 }
 function renderCanais(){
   const c=canaisCfg();
-  const precisaCfg=!c.flowKey;
-  const sub=precisaCfg?'canais-cfg':c.sub;
-  const it=CANAIS_MENU.find(x=>x.id===sub)||CANAIS_MENU[1];
+  let it=CANAIS_MENU.find(x=>x.id===c.sub)||CANAIS_MENU[1];
+  if(it.src==='flow'&&!c.flowKey)it=CANAIS_MENU.find(x=>x.id==='canais-cfg');
   const side=CANAIS_MENU.map(x=>x.g!==undefined?(x.g?`<div style="font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--txd);padding:14px 12px 4px">${x.g}</div>`:'<div style="height:10px"></div>'):`<button onclick="canaisGo('${x.id}')" style="display:flex;gap:8px;align-items:center;width:100%;text-align:left;padding:8px 12px;border:0;border-radius:7px;cursor:pointer;font:inherit;font-size:12.5px;background:${x.id===it.id?'var(--ordim2)':'transparent'};color:${x.id===it.id?'var(--orl)':'var(--tx)'}"><span>${x.icon}</span>${x.label}</button>`).join('');
   let body='';
   if(it.src==='cfg'){
