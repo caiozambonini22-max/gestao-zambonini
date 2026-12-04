@@ -2,7 +2,7 @@
 // URL: gestao-zambonini.vercel.app/api/nfe-proxy?path=status
 //
 // Variáveis de ambiente na Vercel:
-//   NFE_API_URL   = http://srv2126279.hstgr.cloud:8085
+//   NFE_API_URL   = (não usado mais: endereço fixo em NFE_BASE, VPS srv2237733)
 //   NFE_API_TOKEN = token do .env da VPS
 //   NFE_ERP_KEY   = chave que o ERP manda no header x-nfe-key (ou ?key= no navegador)
 //
@@ -31,7 +31,8 @@ export default async function handler(req) {
   url.searchParams.delete('path');
   url.searchParams.delete('key');
   const qs = url.searchParams.toString();
-  const target = `${process.env.NFE_API_URL}/${path}${qs ? '?' + qs : ''}`;
+  const NFE_BASE = 'http://srv2237733.hstgr.cloud:8085'; // VPS nova (migrada em 04/12/2026)
+  const target = `${NFE_BASE}/${path}${qs ? '?' + qs : ''}`;
 
   try {
     const r = await fetch(target, {
