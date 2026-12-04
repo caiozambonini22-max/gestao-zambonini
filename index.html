@@ -154,6 +154,7 @@ select option{background:var(--sf2);}
     <button class="ni" onclick="setTab('dre')" id="nav-dre">DRE</button>
     <button class="ni" onclick="setTab('cadastros')" id="nav-cadastros">👥 Cadastros</button>
     <button class="ni" onclick="setTab('metricas')" id="nav-metricas">📊 Metricas</button>
+    <button class="ni" onclick="setTab('canais')" id="nav-canais">📡 Canais</button>
     <button class="ni" onclick="setTab('config')" id="nav-config">Config</button>
     <div class="topnav-r">
       <button class="btn bg2 sm" onclick="forcSync()" title="Forçar sincronização com Supabase" style="font-size:11px;padding:4px 10px">🔄 Sincronizar</button>
@@ -767,6 +768,7 @@ function render(){
     case 'cadastros': el.innerHTML=renderCadastros();break;
     case 'metricas': el.innerHTML=renderMetricas();break;
     case 'config': el.innerHTML=renderConfig();break;
+    case 'canais': { const k=JSON.stringify(canaisCfg()); if(el.dataset.ck!==k||!el.querySelector('[data-canais]')){el.innerHTML=renderCanais();el.dataset.ck=k;} break; }
   }
   bindEvents();
 }
@@ -4177,6 +4179,63 @@ function bindOrderEvents(){}
 
 
 // ============ METRICAS ============
+// ============ CANAIS DE VENDA (Zambonini Flow + Track) ============
+const CANAIS_MENU=[
+  {g:'WhatsApp'},
+  {id:'wa-inbox',icon:'💬',label:'Conversas WhatsApp',src:'flow',hash:'#/inbox/whatsapp'},
+  {g:'Instagram'},
+  {id:'ig-metricas',icon:'📈',label:'Métricas',src:'flow',hash:'#/instagram'},
+  {id:'ig-direct',icon:'💭',label:'Direct',src:'flow',hash:'#/inbox/instagram'},
+  {g:'Automações'},
+  {id:'auto',icon:'⚡',label:'Automações',src:'flow',hash:'#/automations'},
+  {id:'basico',icon:'🔑',label:'Palavras-chave',src:'flow',hash:'#/basics'},
+  {id:'transm',icon:'📣',label:'Transmissões',src:'flow',hash:'#/broadcasts'},
+  {id:'seq',icon:'⏱️',label:'Sequências',src:'flow',hash:'#/sequences'},
+  {id:'contatos',icon:'👥',label:'Contatos',src:'flow',hash:'#/contacts'},
+  {g:'Rastreamento'},
+  {id:'track',icon:'🎯',label:'Track (conversões)',src:'track'},
+  {g:''},
+  {id:'flow-cfg',icon:'⚙️',label:'Config do bot',src:'flow',hash:'#/settings'},
+  {id:'canais-cfg',icon:'🔌',label:'Conexões',src:'cfg'}
+];
+function canaisCfg(){let c={};try{c=JSON.parse(localStorage.getItem('zb_canais')||'{}');}catch(e){}return Object.assign({flowUrl:'https://flow.187-41-117-157.sslip.io',flowKey:'',trackUrl:'',sub:'ig-metricas'},c);}
+function canaisSet(p){const c=Object.assign(canaisCfg(),p);try{localStorage.setItem('zb_canais',JSON.stringify(c));}catch(e){}return c;}
+function canaisGo(id){canaisSet({sub:id});if(currentTab==='canais')render();}
+function canaisSalvar(){canaisSet({flowUrl:(document.getElementById('cn-flow').value||'').trim().replace(/\/$/,''),flowKey:document.getElementById('cn-key').value,trackUrl:(document.getElementById('cn-track').value||'').trim()});showToast('✅ Conexões salvas','gr');canaisGo('ig-metricas');}
+function canaisSrc(it,c){
+  if(it.src==='flow')return c.flowUrl+'/?embed=1&k='+encodeURIComponent(c.flowKey)+it.hash;
+  if(it.src==='track')return c.trackUrl;
+  return '';
+}
+function renderCanais(){
+  const c=canaisCfg();
+  const precisaCfg=!c.flowKey;
+  const sub=precisaCfg?'canais-cfg':c.sub;
+  const it=CANAIS_MENU.find(x=>x.id===sub)||CANAIS_MENU[1];
+  const side=CANAIS_MENU.map(x=>x.g!==undefined?(x.g?`<div style="font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--txd);padding:14px 12px 4px">${x.g}</div>`:'<div style="height:10px"></div>'):`<button onclick="canaisGo('${x.id}')" style="display:flex;gap:8px;align-items:center;width:100%;text-align:left;padding:8px 12px;border:0;border-radius:7px;cursor:pointer;font:inherit;font-size:12.5px;background:${x.id===it.id?'var(--ordim2)':'transparent'};color:${x.id===it.id?'var(--orl)':'var(--tx)'}"><span>${x.icon}</span>${x.label}</button>`).join('');
+  let body='';
+  if(it.src==='cfg'){
+    body=`<div style="max-width:620px;padding:24px">
+      <h2 style="margin:0 0 6px;font-size:18px">🔌 Conexões dos canais</h2>
+      <div style="color:var(--txm);font-size:12px;margin-bottom:16px">Liga esta aba ao Zambonini Flow (WhatsApp + Instagram + automações) e ao Track. Fica salvo só neste navegador.</div>
+      <div class="field"><label>Endereço do Zambonini Flow</label><input id="cn-flow" value="${c.flowUrl}" placeholder="https://flow....sslip.io"></div>
+      <div class="field" style="margin-top:10px"><label>Senha do painel do Flow</label><input id="cn-key" type="password" value="${c.flowKey}" placeholder="a mesma do login do Flow"></div>
+      <div class="field" style="margin-top:10px"><label>Endereço do Track (dashboard de conversões)</label><input id="cn-track" value="${c.trackUrl}" placeholder="https://...vercel.app"></div>
+      <button class="btn bp" style="margin-top:14px" onclick="canaisSalvar()">Salvar e abrir</button>
+    </div>`;
+  }else if(it.src==='track'&&!c.trackUrl){
+    body=`<div style="padding:24px;color:var(--txm)">Coloque o endereço do Track em <a href="#" onclick="canaisGo('canais-cfg');return false" style="color:var(--orl)">Conexões</a>.</div>`;
+  }else{
+    const src=canaisSrc(it,c);
+    body=`<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--bd);font-size:12px;color:var(--txm)"><b style="color:var(--tx)">${it.icon} ${it.label}</b><span style="margin-left:auto"></span><a href="${src}" target="_blank" style="color:var(--orl);text-decoration:none">Abrir em nova aba ↗</a></div>
+      <iframe src="${src}" style="flex:1;width:100%;border:0;background:#fff" allow="clipboard-write"></iframe>`;
+  }
+  return `<div data-canais style="display:flex;height:calc(100vh - 46px);margin:-20px -24px;border-top:1px solid var(--bd)">
+    <aside style="width:210px;flex-shrink:0;background:var(--sf);border-right:1px solid var(--bd);padding:6px;overflow:auto">${side}</aside>
+    <section style="flex:1;display:flex;flex-direction:column;min-width:0;background:var(--sf2)">${body}</section>
+  </div>`;
+}
+
 function renderMetricas(){
   const now = new Date();
   const thisMonth = state.orders.filter(o=>{const d=parseDate(o.date);return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear();});
