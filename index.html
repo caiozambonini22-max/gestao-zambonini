@@ -4211,7 +4211,7 @@ const CANAIS_MENU=[
   {id:'flow-cfg',icon:'⚙️',label:'Config do bot',src:'flow',hash:'#/settings'},
   {id:'canais-cfg',icon:'🔌',label:'Conexões',src:'cfg'}
 ];
-function canaisCfg(){let c={};try{c=JSON.parse(localStorage.getItem('zb_canais')||'{}');}catch(e){}return Object.assign({flowUrl:'https://flow.187-41-117-157.sslip.io',flowKey:'',trackUrl:'',sub:'ig-metricas'},c);}
+function canaisCfg(){let c={};try{c=JSON.parse(localStorage.getItem('zb_canais')||'{}');}catch(e){}if(c.flowUrl&&c.flowUrl.includes('187-41-117-157'))c.flowUrl='https://flow.187-127-29-70.sslip.io';return Object.assign({flowUrl:'https://flow.187-127-29-70.sslip.io',flowKey:'',trackUrl:'',sub:'ig-metricas'},c);}
 function canaisSet(p){const c=Object.assign(canaisCfg(),p);try{localStorage.setItem('zb_canais',JSON.stringify(c));}catch(e){}return c;}
 function canaisGo(id){canaisSet({sub:id});if(currentTab!=='canais'){setTab('canais');}else{render();}canaisNav();}
 function canaisNav(){
@@ -6637,7 +6637,7 @@ function saveMaqModal(){
 </script>
 <script>
 // ============ EMISSOR NF-e PRÓPRIO (VPS → SEFAZ direto) ============
-// Proxy: /api/nfe-proxy (Vercel) → VPS srv2126279 → SEFAZ-SP
+// Proxy: /api/nfe-proxy (Vercel) → VPS srv2237733 → SEFAZ-SP
 // A chave do ERP fica só no navegador (localStorage), nunca no código (repo público).
 // Usa o pedido ABERTO na tela (com o que foi digitado e ainda não salvo); senão, o salvo
 function pedidoAtual(id){
