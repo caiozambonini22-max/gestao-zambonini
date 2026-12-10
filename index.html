@@ -960,6 +960,7 @@ function render(){
     case 'config': el.innerHTML=renderConfig();break;
     case 'canais': { const k=JSON.stringify(canaisCfg()); if(el.dataset.ck!==k||!el.querySelector('[data-canais]')){el.innerHTML=renderCanais();el.dataset.ck=k;} break; }
   }
+  if(currentTab==='dashboard'){try{drawWeekChart();}catch(e){console.warn('week chart',e);}}
   bindEvents();
 }
 
@@ -1003,6 +1004,70 @@ function getMoboyStats(filtered){
   });
   return Object.values(motStats).sort((a,b)=>b.total-a.total);
 }
+// ============ GRAFICO: VENDAS DO PERIODO (segue o filtro do dashboard) ============
+let weekChartInst=null;
+function weekData(){
+  const dias=['dom','seg','ter','qua','qui','sex','sáb'],mesesC=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  const pad=n=>String(n).padStart(2,'0');
+  const agg=(ordersFn)=>{const os=state.orders.filter(o=>o.date&&o.status!=='cancelado'&&ordersFn(String(o.date).slice(0,10)));const ms=os.map(o=>calcM(o));return{rev:ms.reduce((a,x)=>a+x.rev,0),profit:ms.reduce((a,x)=>a+x.profit,0),n:os.length};};
+  const days=(endStr,count)=>{const [y,m,d]=endStr.split('-').map(Number);const out=[];for(let i=count-1;i>=0;i--){const dt=new Date(y,m-1,d-i);const ds=dt.getFullYear()+'-'+pad(dt.getMonth()+1)+'-'+pad(dt.getDate());out.push({key:ds,label:dias[dt.getDay()]+' '+pad(dt.getDate())+'/'+pad(dt.getMonth()+1),...agg(x=>x===ds)});}return out;};
+  const per=dashPeriod;let cur,prev,titulo,sub;
+  if(per==='month'){
+    const y=dashYear,m=dashMonth,last=new Date(y,m+1,0).getDate();
+    const mk=(yy,mm)=>{const L=new Date(yy,mm+1,0).getDate(),o=[];for(let d=1;d<=L;d++){const ds=yy+'-'+pad(mm+1)+'-'+pad(d);o.push({key:ds,label:pad(d)+'/'+pad(mm+1),...agg(x=>x===ds)});}return o;};
+    cur=mk(y,m);prev=m===0?mk(y-1,11):mk(y,m-1);
+    titulo='Como foi o mês';sub=(MESES[m]||'')+' de '+y+' · dia a dia';
+  }else if(per==='year'){
+    const mk=yy=>mesesC.map((nm,i)=>({key:yy+'-'+pad(i+1),label:nm,...agg(x=>x.slice(0,7)===yy+'-'+pad(i+1))}));
+    cur=mk(dashYear);prev=mk(dashYear-1);titulo='Como foi o ano';sub=dashYear+' · mês a mês';
+  }else{
+    const fim=per==='day'?dashDay:localDate(0);
+    cur=days(fim,7);
+    const [y,m,d]=fim.split('-').map(Number),pe=new Date(y,m-1,d-7);
+    prev=days(pe.getFullYear()+'-'+pad(pe.getMonth()+1)+'-'+pad(pe.getDate()),7);
+    titulo=per==='day'?'Como foi o dia (e a semana em volta)':'Como foi a semana';
+    sub='7 dias até '+cur[6].label+(per==='day'?' · dia selecionado em destaque':'');
+  }
+  const mark=per==='day'?dashDay:per==='week'?localDate(0):(per==='month'||per==='year')?localDate(0):'';
+  return{cur,prev,titulo,sub,mark,per};
+}
+function weekCardHTML(){
+  const w=weekData(),sum=a=>a.reduce((t,x)=>t+x.rev,0);
+  const rev=sum(w.cur),prev=sum(w.prev),n=w.cur.reduce((t,x)=>t+x.n,0),lucro=w.cur.reduce((t,x)=>t+x.profit,0);
+  const best=w.cur.reduce((b,x)=>x.rev>b.rev?x:b,w.cur[0]);
+  const var_=prev>0?((rev-prev)/prev*100):null;
+  const ant=w.per==='month'?'mês anterior':w.per==='year'?'ano anterior':'7 dias anteriores';
+  const varTxt=var_===null?(rev>0?`<span style="color:var(--gr)">${ant} sem vendas</span>`:'—'):`<span style="color:${var_>=0?'#4ade80':'#f87171'};font-weight:700">${var_>=0?'▲':'▼'} ${Math.abs(var_).toFixed(0)}%</span> vs ${ant} (${fmtBRL(prev)})`;
+  const melhor=w.per==='year'?'Melhor mês':'Melhor dia';
+  return `<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px">
+    <div><div class="ct" style="margin-bottom:4px">${w.titulo}</div><div style="font-size:12px;color:var(--txd)">${w.sub}</div></div>
+    <div style="display:flex;gap:26px;flex-wrap:wrap">
+      <div><div style="font-size:11px;color:var(--txd)">Vendas</div><div style="font-size:20px;font-weight:800;color:var(--orl)">${fmtBRL(rev)}</div><div style="font-size:11px">${varTxt}</div></div>
+      <div><div style="font-size:11px;color:var(--txd)">Pedidos</div><div style="font-size:20px;font-weight:800">${n}</div><div style="font-size:11px;color:var(--txd)">ticket ${fmtBRL(n?rev/n:0)}</div></div>
+      <div><div style="font-size:11px;color:var(--txd)">Lucro líquido</div><div style="font-size:20px;font-weight:800;color:${lucro>=0?'#4ade80':'#f87171'}">${fmtBRL(lucro)}</div></div>
+      <div><div style="font-size:11px;color:var(--txd)">${melhor}</div><div style="font-size:20px;font-weight:800">${best&&best.rev>0?best.label:'—'}</div><div style="font-size:11px;color:var(--txd)">${best&&best.rev>0?fmtBRL(best.rev):'sem vendas'}</div></div>
+    </div></div>
+    <div style="position:relative;height:240px"><canvas id="week-chart"></canvas></div>`;
+}
+function drawWeekChart(){
+  const cv=document.getElementById('week-chart');if(!cv||typeof Chart==='undefined')return;
+  if(weekChartInst){weekChartInst.destroy();weekChartInst=null;}
+  const wd=weekData(),w=wd.cur,dense=w.length>12;
+  const brl=v=>'R$ '+Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const hl=x=>x.key===wd.mark;
+  weekChartInst=new Chart(cv,{
+    data:{labels:w.map(x=>x.label),datasets:[
+      {type:'bar',label:'Vendas',data:w.map(x=>x.rev),backgroundColor:w.map(x=>hl(x)?'rgba(251,146,60,1)':'rgba(249,115,22,.55)'),hoverBackgroundColor:'rgba(251,146,60,1)',borderRadius:dense?4:8,borderSkipped:false,maxBarThickness:56,order:2},
+      {type:'line',label:'Lucro líquido',data:w.map(x=>x.profit),borderColor:'#4ade80',backgroundColor:'rgba(74,222,128,.15)',pointBackgroundColor:'#4ade80',pointRadius:dense?2:4,pointHoverRadius:6,tension:.35,borderWidth:2.5,order:1}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,animation:{duration:600},interaction:{mode:'index',intersect:false},
+      plugins:{legend:{position:'bottom',labels:{color:'#a1a1aa',font:{size:11},boxWidth:12,padding:12,usePointStyle:true}},
+        tooltip:{backgroundColor:'#17171b',borderColor:'rgba(255,255,255,.12)',borderWidth:1,titleColor:'#f4f4f5',bodyColor:'#a1a1aa',padding:12,callbacks:{label:c=>' '+c.dataset.label+': '+brl(c.raw),afterBody:i=>{const x=w[i[0].dataIndex];return x?'Pedidos: '+x.n:'';}}}},
+      scales:{x:{ticks:{color:'#a1a1aa',font:{size:dense?10:11},maxRotation:0,autoSkip:true,maxTicksLimit:dense?16:12},grid:{display:false},border:{display:false}},
+        y:{beginAtZero:true,ticks:{color:'#7c7c86',font:{size:10},callback:v=>'R$'+Number(v).toLocaleString('pt-BR',{notation:'compact',maximumFractionDigits:0})},grid:{color:'rgba(255,255,255,.06)'},border:{display:false}}}}
+  });
+}
+
 function renderDashboard(){
   const filtered=getFiltered();
   const allM=filtered.map(o=>calcM(o));
@@ -1261,6 +1326,7 @@ function renderDashboard(){
     <div class="card" style="border-color:rgba(34,197,94,.4)" title="Receita - custo dos produtos. Antes de taxas, fretes e outros."><div class="ct">Lucro Bruto</div><div class="cv ${totalLucroBruto>=0?'cv-gr':'cv-rd'}">${fmtBRL(totalLucroBruto)}</div><div class="cs">${fmtPct(totalMargemBruta)} margem bruta</div></div>
     <div class="card" style="border-color:rgba(168,85,247,.4)" title="Lucro Bruto - taxas - fretes - subsídios. O que sobra de verdade."><div class="ct">Lucro Líquido</div><div class="cv ${totalProfit>=0?'cv-gr':'cv-rd'}">${fmtBRL(totalProfit)}</div><div class="cs">${fmtPct(totalMargemLiquida)} margem líquida</div></div>
   </div>
+  <div class="card" style="margin-bottom:16px" id="week-card">${weekCardHTML()}</div>
   <div class="g4" style="margin-bottom:16px">
     <div class="card" style="border-color:rgba(168,85,247,.25)"><div class="ct">⌚ Smartwatches Vendidos</div><div class="cv" style="color:#a855f7">${swCount}</div><div class="cs">unidades em ${periodLabel}</div></div>
     <div class="card" style="border-color:rgba(59,130,246,.25)"><div class="ct">🎯 Custo de Anúncio por Venda (CPV/CAC)</div><div class="cv cv-bl">${cacPorVenda===null?'—':fmtBRL(cacPorVenda)}</div><div class="cs">${cacPorVenda===null?'só hoje / mês atual':'gasto Meta ÷ '+filtered.length+' vendas'}</div></div>
@@ -7519,5 +7585,6 @@ async function xmlRun(){
   s.msg='Pronto! '+got.length+' XML(s) no ZIP'+(s.fails.length?' · '+s.fails.length+' falharam':'')+'.';s.prog=100;xmlDraw();
   showToast(got.length+' XMLs baixados em ZIP','gr');
 }
+
 
 </script>
