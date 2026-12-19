@@ -102,7 +102,7 @@ body.sb-collapsed #sync-status{justify-content:center;padding:8px 0 2px;}
  .fr3,.fr4{grid-template-columns:1fr 1fr;}
  .np-wrap{grid-template-columns:1fr;}
 }
-@media(max-width:520px){.g2,.g3,.g4,.fr,.fr3,.fr4{grid-template-columns:1fr;}.tb-sub{display:none;}.tb-cta span{display:none;}}
+@media(max-width:520px){.g2,.g3,.g4,.fr,.fr3,.fr4{grid-template-columns:1fr;}.tb-sub{display:none;}.tb-cta span,.tb-links span{display:none;}}
 @keyframes fade{from{opacity:0;}to{opacity:1;}}
 
 /* ===== cards ===== */
@@ -351,6 +351,7 @@ select option{background:var(--sf2);}
       <button class="tb-burger" onclick="openSidebar()" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg></button>
       <div class="tb-title" id="tb-title">Dashboard</div>
       <div class="tb-sp"></div>
+      <button class="btn bg2 tb-links" onclick="openLinksModal()" title="Links para mandar pros clientes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>Links</span></button>
       <button class="tb-search" onclick="openCmdK()" title="Busca rápida (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span>Buscar ou ir para...</span><kbd>Ctrl K</kbd></button>
       <button class="btn bp tb-cta" onclick="openNewOrder()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span>Novo Pedido</span></button>
     </header>
@@ -7301,6 +7302,7 @@ mega:'<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>
 timer:'<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>',
 target:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
 plug:'<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
+link:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
 archive:'<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>'
 };
 function zbIcon(n){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+(ZB_ICONS[n]||'')+'</svg>';}
@@ -7376,6 +7378,7 @@ function openCmdK(){
   const items=[
     {t:'Novo pedido',i:'plus',s:'Ação',f:()=>openNewOrder()},
     {t:'Baixar XMLs das notas (contador)',i:'archive',s:'Ação',f:()=>{setTab('notas');setTimeout(openXmlExport,60);}},
+    {t:'Links para clientes (copiar)',i:'link',s:'Ação',f:()=>openLinksModal()},
     {t:'Sincronizar agora',i:'refresh',s:'Ação',f:()=>forcSync()},
     {t:'Baixar backup',i:'download',s:'Ação',f:()=>exportBackup()}
   ];
@@ -7620,4 +7623,28 @@ async function xmlRun(){
 }
 
 
+
+// ================= LINKS PARA CLIENTES (copiar e mandar) =================
+const CLIENT_LINKS_DEFAULT=[
+  {t:'Todos os modelos (site completo)',d:'Catálogo com todos os relógios e promoções',u:'https://zamboninismt-loja.vercel.app',msg:'Oi! 😊 Aqui você vê todos os nossos modelos, cores e promoções:'},
+  {t:'Pulseiras (escolher relógio e pulseiras)',d:'Fluxo completo: cor do relógio + 3 pulseiras',u:'https://zamboninismt-loja.vercel.app/pulseiras',msg:'Escolha seu relógio e suas pulseiras por aqui:'},
+  {t:'Pulseiras X11 Pro / Ultra (44 a 49mm)',d:'Só as pulseiras desse tamanho',u:'https://zamboninismt-loja.vercel.app/x11-pro',msg:'Escolha as pulseiras do seu relógio:'},
+  {t:'Pulseiras X11 Mini (38 a 42mm)',d:'Só as pulseiras desse tamanho',u:'https://zamboninismt-loja.vercel.app/x11-mini',msg:'Escolha as pulseiras do seu relógio:'}
+];
+function clientLinks(){return (state.config&&state.config.clientLinks&&state.config.clientLinks.length)?state.config.clientLinks:CLIENT_LINKS_DEFAULT;}
+function copyText(txt,okMsg){
+  const done=()=>showToast(okMsg||'Copiado!','gr');
+  const fb=()=>{const t=document.createElement('textarea');t.value=txt;t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();try{document.execCommand('copy');done();}catch(e){showToast('Não consegui copiar — selecione e copie manualmente','rd');}t.remove();};
+  if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(txt).then(done,fb);else fb();
+}
+function copyClientLink(i,withMsg){const l=clientLinks()[i];if(!l)return;copyText(withMsg?l.msg+'\n'+l.u:l.u,withMsg?'Link + mensagem copiados':'Link copiado');}
+function openLinksModal(){
+  const old=document.getElementById('links-ov');if(old)old.remove();
+  const ov=document.createElement('div');ov.className='overlay';ov.id='links-ov';
+  ov.addEventListener('mousedown',e=>{if(e.target===ov)ov.remove();});
+  ov.innerHTML='<div class="modal modal-md" style="width:680px"><div class="mt2">Links para mandar pros clientes</div>'+
+  clientLinks().map((l,i)=>'<div class="tf2" style="gap:12px;align-items:center"><div style="min-width:0;flex:1"><div style="font-weight:700;font-size:13px">'+esc(l.t)+'</div><div style="font-size:11px;color:var(--txd);margin:2px 0 5px">'+esc(l.d||'')+'</div><a href="'+esc(l.u)+'" target="_blank" rel="noopener" style="font-size:12px;color:var(--orl);word-break:break-all;text-decoration:none">'+esc(l.u)+'</a></div><div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0"><button class="btn bp sm" onclick="copyClientLink('+i+',false)">Copiar link</button><button class="btn bg2 sm" onclick="copyClientLink('+i+',true)">Copiar com mensagem</button></div></div>').join('')+
+  '<div class="mf"><button class="btn bg2" onclick="document.getElementById(\'links-ov\').remove()">Fechar</button></div></div>';
+  document.body.appendChild(ov);
+}
 </script>
